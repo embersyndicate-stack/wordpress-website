@@ -1,0 +1,1 @@
+(function($){ console.log('DPRO Events Admin v3.1.0'); $('#dpro-download-fc').on('click', function(e){ e.preventDefault(); var btn = $(this); $.post(DPRO_AJAX.ajax_url, { action:'dpro_download_fullcalendar', _ajax_nonce: DPRO_AJAX.nonce }, function(resp){ alert('Downloaded: ' + (resp.data.saved || []).join(', ')); }).fail(function(){ alert('Download failed'); }); }); })(jQuery);

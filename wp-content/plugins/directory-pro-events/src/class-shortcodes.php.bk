@@ -1,0 +1,303 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Plugin Name: Directory Pro Events Add-On
+ * Description: Event management and ticketing extension for Directory Pro.
+ * Version: 4.1.0
+ * Author: Your Name or Company
+ * Text Domain: dpro-events
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/* --------------------------
+ * Constants (guarded)
+ * -------------------------- */
+if ( ! defined( 'DPRO_EVENTS_DIR' ) ) {
+    define( 'DPRO_EVENTS_DIR', plugin_dir_path( __FILE__ ) );
+}
+if ( ! defined( 'DPRO_EVENTS_URL' ) ) {
+    define( 'DPRO_EVENTS_URL', plugin_dir_url( __FILE__ ) );
+}
+
+/* --------------------------
+ * Simple autoloader (guarded to avoid multiple registration)
+ * -------------------------- */
+if ( empty( $GLOBALS['dpro_events_autoloader_registered'] ) ) {
+    $GLOBALS['dpro_events_autoloader_registered'] = true;
+
+    spl_autoload_register( function( $class ) {
+        // Only handle our namespace
+        if ( 0 !== strpos( $class, 'DPRO\\' ) ) {
+            return;
+        }
+
+        // Convert fully qualified class name to file path
+        $short = str_replace( 'DPRO\\', '', $class );
+        $file  = DPRO_EVENTS_DIR . 'src/class-' . strtolower( $short ) . '.php';
+
+        if ( file_exists( $file ) ) {
+            /** @noinspection PhpIncludeInspection */
+            require_once $file;
+        }
+    } );
+}
+
+/* --------------------------
+ * Explicit core requires (use require_once so duplicates are safe)
+ * Note: Keep explicit requires for primary files we rely on; autoloader will
+ * load others as needed. Missing files are reported as admin notices.
+ * -------------------------- */
+
+$explicit_files = array(
+    'src/class-cpt.php'         => 'CPT',
+    'src/class-rest.php'        => 'REST',
+    'src/class-shortcodes.php'  => 'Shortcodes',
+    'src/class-dashboard.php'   => 'Dashboard',
+    'src/class-admin.php'       => 'Admin',
+    'src/class-templates.php'   => 'Templates',
+    'src/class-integration.php' => 'Integration',
+    'src/class-recurrence.php'  => 'Recurrence',
+    'src/class-analytics.php'   => 'Analytics',
+    'src/class-webhooks.php'    => 'Webhooks',
+    'src/class-api.php'         => 'ExternalAPI',
+    'src/class-tickets.php'     => 'Tickets',
+    'src/class-notifications.php' => 'Notifications',
+    'src/class-woocommerce.php' => 'WooCommerce',
+);
+
+// require_once each file if present; otherwise warn via admin notice (only in admin).
+foreach ( $explicit_files as $path => $class ) {
+    $full = DPRO_EVENTS_DIR . $path;
+    if ( file_exists( $full ) ) {
+        /** @noinspection PhpIncludeInspection */
+        require_once $full;
+    } else {
+        // Register an admin notice; keep it minimal and capability-guarded.
+        add_action( 'admin_notices', function() use ( $path, $class ) {
+            if ( ! current_user_can( 'manage_options' ) ) {
+                return;
+            }
+            $msg = sprintf( 'Directory Pro Events: Missing file %s (expected class %s). Please restore this file.', esc_html( $path ), esc_html( $class ) );
+            echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Directory Pro Events', 'dpro-events' ) . ':</strong> ' . esc_html( $msg ) . '</p></div>';
+        } );
+    }
+}
+
+/* --------------------------
+ * Initialize plugin singletons / classes on plugins_loaded
+ * Guard the function to avoid redeclaration if plugin file is included twice.
+ * -------------------------- */
+if ( ! function_exists( 'dpro_events_init' ) ) {
+    function dpro_events_init() {
+        // Instantiate only if class exists and has an instance() method
+        $map = array(
+            'DPRO\\CPT'          => true,
+            'DPRO\\REST'         => true,
+            'DPRO\\Shortcodes'   => true,
+            'DPRO\\Dashboard'    => true,
+            'DPRO\\Admin'        => true,
+            'DPRO\\Templates'    => true,
+            'DPRO\\Integration'  => true,
+            'DPRO\\Recurrence'   => true,
+            'DPRO\\Analytics'    => true,
+            'DPRO\\Webhooks'     => true,
+            'DPRO\\ExternalAPI'  => true,
+            'DPRO\\Tickets'      => true,
+            'DPRO\\Notifications'=> true,
+        );
+
+        foreach ( $map as $class => $dummy ) {
+            if ( class_exists( $class ) ) {
+                // call instance() if exists, otherwise skip
+                if ( method_exists( $class, 'instance' ) ) {
+                    try {
+                        call_user_func( array( $class, 'instance' ) );
+                    } catch ( \Throwable $e ) {
+                        // Don't fatally break the site on unexpected exceptions during plugin init.
+                        if ( defined( 'WP_DEBUG' ) && WP_DEBUG && current_user_can( 'manage_options' ) ) {
+                            add_action( 'admin_notices', function() use ( $e, $class ) {
+                                echo '<div class="notice notice-error"><p><strong>Directory Pro Events:</strong> Error initializing ' . esc_html( $class ) . ': ' . esc_html( $e->getMessage() ) . '</p></div>';
+                            } );
+                        }
+                    }
+                }
+            }
+        }
+    }
+    add_action( 'plugins_loaded', 'dpro_events_init' );
+}
+
+/* --------------------------
+ * Safe redirect helper (guarded)
+ * -------------------------- */
+if ( ! function_exists( 'dpro_safe_redirect' ) ) {
+    function dpro_safe_redirect( $location ) {
+        if ( ! headers_sent() ) {
+            wp_redirect( $location );
+            exit;
+        }
+        return false;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+ * Frontend assets, calendar, and AJAX ticket purchase handlers
+ * ---------------------------------------------------------------------------*/
+
+/* --------------------------
+ * Register ticket order CPT
+ * -------------------------- */
+if ( ! function_exists( 'dpro_register_ticket_order_cpt' ) ) {
+    add_action( 'init', 'dpro_register_ticket_order_cpt' );
+    function dpro_register_ticket_order_cpt() {
+        $labels = array(
+            'name'               => __( 'Ticket Orders', 'dpro-events' ),
+            'singular_name'      => __( 'Ticket Order', 'dpro-events' ),
+            'add_new_item'       => __( 'Add Ticket Order', 'dpro-events' ),
+            'edit_item'          => __( 'Edit Ticket Order', 'dpro-events' ),
+            'new_item'           => __( 'New Ticket Order', 'dpro-events' ),
+            'view_item'          => __( 'View Ticket Order', 'dpro-events' ),
+        );
+
+        $args = array(
+            'labels'             => $labels,
+            'public'             => false,
+            'show_ui'            => true,
+            'show_in_menu'       => true,
+            'capability_type'    => 'post',
+            'supports'           => array( 'title' ),
+            'has_archive'        => false,
+        );
+
+        register_post_type( 'dpro_ticket_order', $args );
+    }
+}
+
+/* --------------------------
+ * Enqueue frontend assets
+ * -------------------------- */
+if ( ! function_exists( 'dpro_enqueue_front_assets' ) ) {
+    add_action( 'wp_enqueue_scripts', 'dpro_enqueue_front_assets' );
+    function dpro_enqueue_front_assets() {
+        $css_path = DPRO_EVENTS_URL . 'assets/css/front.css';
+        if ( file_exists( DPRO_EVENTS_DIR . 'assets/css/front.css' ) ) {
+            wp_enqueue_style( 'dpro-events-front', $css_path, array(), '4.1.0' );
+        }
+
+        $fc_css_path = DPRO_EVENTS_URL . 'assets/fullcalendar/main.min.css';
+        $fc_js_path  = DPRO_EVENTS_URL . 'assets/fullcalendar/main.min.js';
+        if ( file_exists( DPRO_EVENTS_DIR . 'assets/fullcalendar/main.min.css' ) ) {
+            wp_enqueue_style( 'dpro-fullcalendar-css', $fc_css_path, array(), '6.1.0' );
+        }
+        if ( file_exists( DPRO_EVENTS_DIR . 'assets/fullcalendar/main.min.js' ) ) {
+            wp_enqueue_script( 'dpro-fullcalendar-js', $fc_js_path, array(), '6.1.0', true );
+        }
+
+        $js_path = DPRO_EVENTS_URL . 'assets/js/front.js';
+        if ( file_exists( DPRO_EVENTS_DIR . 'assets/js/front.js' ) ) {
+            wp_enqueue_script( 'dpro-events-front', $js_path, array( 'jquery', 'dpro-fullcalendar-js' ), '4.1.0', true );
+
+            wp_localize_script( 'dpro-events-front', 'DPRO_EVENTS_AJAX', array(
+                'ajax_url' => admin_url( 'admin-ajax.php' ),
+                'nonce'    => wp_create_nonce( 'dpro_events_nonce' ),
+            ) );
+        }
+    }
+}
+
+/* ---------------------------------------------------------------------------
+ * AJAX endpoint: minimal ticket purchase/reservation (demo flow)
+ * --------------------------------------------------------------------------- */
+if ( ! function_exists( 'dpro_ajax_purchase_ticket' ) ) {
+    add_action( 'wp_ajax_dpro_ajax_purchase_ticket', 'dpro_ajax_purchase_ticket' );
+    add_action( 'wp_ajax_nopriv_dpro_ajax_purchase_ticket', 'dpro_ajax_purchase_ticket' );
+
+    function dpro_ajax_purchase_ticket() {
+        $nonce_field = isset( $_POST['security'] ) ? wp_unslash( $_POST['security'] ) : '';
+        if ( ! wp_verify_nonce( $nonce_field, 'dpro_events_nonce' ) ) {
+            wp_send_json_error( array( 'message' => __( 'Security check failed', 'dpro-events' ) ) );
+        }
+
+        $event_id    = isset( $_POST['event_id'] ) ? intval( $_POST['event_id'] ) : 0;
+        $quantity    = isset( $_POST['quantity'] ) ? intval( $_POST['quantity'] ) : 1;
+        $buyer_name  = isset( $_POST['buyer_name'] ) ? sanitize_text_field( wp_unslash( $_POST['buyer_name'] ) ) : '';
+        $buyer_email = isset( $_POST['buyer_email'] ) ? sanitize_email( wp_unslash( $_POST['buyer_email'] ) ) : '';
+
+        if ( ! $event_id || ! $buyer_name || ! is_email( $buyer_email ) ) {
+            wp_send_json_error( array( 'message' => __( 'Missing or invalid information', 'dpro-events' ) ) );
+        }
+
+        $order_post = array(
+            'post_type'    => 'dpro_ticket_order',
+            'post_title'   => sprintf( __( 'Ticket order: %s - %s', 'dpro-events' ), get_the_title( $event_id ), $buyer_name ),
+            'post_status'  => 'publish',
+            'post_content' => '',
+        );
+
+        $order_id = wp_insert_post( $order_post );
+
+        if ( is_wp_error( $order_id ) || ! $order_id ) {
+            wp_send_json_error( array( 'message' => __( 'Failed to create order', 'dpro-events' ) ) );
+        }
+
+        update_post_meta( $order_id, 'event_id', $event_id );
+        update_post_meta( $order_id, 'quantity', $quantity );
+        update_post_meta( $order_id, 'buyer_name', $buyer_name );
+        update_post_meta( $order_id, 'buyer_email', $buyer_email );
+        update_post_meta( $order_id, 'order_created', current_time( 'mysql' ) );
+
+        $ticket_code = strtoupper( wp_generate_password( 8, false, false ) );
+        update_post_meta( $order_id, 'ticket_code', $ticket_code );
+
+        $subject = sprintf( __( 'Your tickets for %s', 'dpro-events' ), get_the_title( $event_id ) );
+        $message  = sprintf( __( 'Hi %s,', 'dpro-events' ), $buyer_name ) . "\n\n";
+        $message .= sprintf( __( 'Thanks — we have reserved %d ticket(s) for %s.', 'dpro-events' ), $quantity, get_the_title( $event_id ) ) . "\n\n";
+        $message .= sprintf( __( 'Ticket code: %s', 'dpro-events' ), $ticket_code ) . "\n\n";
+        $message .= __( 'Show this email at the door. Thank you!', 'dpro-events' ) . "\n\n";
+
+        // Send mail but do not fail the AJAX response if mail fails.
+        wp_mail( $buyer_email, $subject, $message );
+
+        wp_send_json_success( array(
+            'message'     => __( 'Your tickets have been reserved — a confirmation email has been sent (check spam).', 'dpro-events' ),
+            'order_id'    => $order_id,
+            'ticket_code' => $ticket_code,
+        ) );
+    }
+}
+
+/* ---------------------------------------------------------------------------
+ * Admin convenience: ensure plugin assets are available (optional)
+ * --------------------------------------------------------------------------- */
+if ( ! function_exists( 'dpro_check_assets_warning' ) ) {
+    add_action( 'admin_notices', 'dpro_check_assets_warning' );
+    function dpro_check_assets_warning() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+        if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+            $missing = array();
+            if ( ! file_exists( DPRO_EVENTS_DIR . 'assets/css/front.css' ) ) {
+                $missing[] = 'assets/css/front.css';
+            }
+            if ( ! file_exists( DPRO_EVENTS_DIR . 'assets/js/front.js' ) ) {
+                $missing[] = 'assets/js/front.js';
+            }
+            if ( ! file_exists( DPRO_EVENTS_DIR . 'assets/fullcalendar/main.min.css' ) ) {
+                $missing[] = 'assets/fullcalendar/main.min.css';
+            }
+            if ( ! file_exists( DPRO_EVENTS_DIR . 'assets/fullcalendar/main.min.js' ) ) {
+                $missing[] = 'assets/fullcalendar/main.min.js';
+            }
+            if ( ! empty( $missing ) ) {
+                $msg = sprintf( __( 'Directory Pro Events: Missing asset(s): %s. Please ensure these files exist in the plugin assets folder.', 'dpro-events' ), implode( ', ', $missing ) );
+                echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html( $msg ) . '</p></div>';
+            }
+        }
+    }
+}

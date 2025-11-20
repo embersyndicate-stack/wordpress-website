@@ -1,0 +1,9 @@
+
+.dpro-jobs-root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; max-width: 900px; margin: 0 auto; padding: 1rem; }
+.dpro-jobs-loading { text-align: center; padding: 1rem; color: #666; }
+.dpro-jobs-list { display: grid; grid-template-columns: repeat(auto-fill,minmax(260px,1fr)); gap: 1rem; }
+.dpro-job-card { border: 1px solid #e1e1e1; border-radius: 8px; padding: 0.75rem; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+.dpro-job-card h3 { margin: 0 0 0.5rem 0; font-size: 1.1rem; }
+.dpro-job-excerpt { font-size: 0.95rem; color: #444; margin-bottom: 0.5rem; }
+.dpro-job-link { text-decoration: none; font-weight: 600; }
+.dpro-no-jobs, .dpro-error { text-align: center; padding: 1rem; color: #555; }

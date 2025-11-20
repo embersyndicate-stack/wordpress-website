@@ -1,0 +1,27 @@
+
+/* DPRO Dashboard - modern card-based layout */
+#dpro-dashboard { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; max-width:1100px; margin:20px auto; background:#fff; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,0.06); overflow:hidden; }
+.dpro-dashboard-nav { display:flex; gap:8px; padding:16px; background:linear-gradient(90deg,#f7f7fb,#ffffff); border-bottom:1px solid #eee; }
+.dpro-dashboard-nav .dpro-tab { background:transparent; border:0; padding:10px 14px; border-radius:8px; cursor:pointer; font-weight:600; color:#333; }
+.dpro-dashboard-nav .dpro-tab.active { background:#0ea5a4; color:#fff; box-shadow:0 6px 18px rgba(14,165,164,0.12); }
+
+.dpro-dashboard-body { padding:20px; }
+.dpro-events-list-items { display:grid; grid-template-columns: repeat(auto-fill,minmax(260px,1fr)); gap:16px; list-style:none; margin:0; padding:0; }
+.dpro-event-item { background:#fff; border-radius:10px; padding:16px; border:1px solid #f0f0f4; box-shadow:0 6px 18px rgba(16,24,40,0.02); display:flex; flex-direction:column; gap:8px; }
+.dpro-event-item strong { font-size:16px; }
+.dpro-event-meta { color:#666; font-size:13px; }
+.dpro-event-actions { margin-top:auto; display:flex; gap:8px; }
+.button { background:#111827;color:#fff;padding:8px 12px;border-radius:8px;text-decoration:none;border:0;cursor:pointer; }
+.button.secondary { background:#e6e6ea;color:#111827; }
+
+.dpro-create-event-form input[type="text"], .dpro-create-event-form textarea { width:100%; padding:10px; border:1px solid #e6e6e9; border-radius:8px; box-sizing:border-box; }
+.dpro-create-event-form label { display:block; margin-bottom:8px; font-weight:600; }
+
+.dpro-tickets-list { display:grid; grid-template-columns: repeat(auto-fill,minmax(260px,1fr)); gap:12px; }
+.dpro-ticket-card { padding:12px; background:#fff; border-radius:8px; border:1px solid #f0f0f4; }
+.dpro-ticket-actions { display:flex; gap:8px; margin-top:8px; }
+
+.dpro-analytics { display:grid; gap:12px; }
+.dpro-analytics canvas { width:100% !important; height:240px !important; background:#fff; border-radius:8px; padding:8px; box-shadow:0 6px 18px rgba(16,24,40,0.02); }
+
+@media (max-width:600px){ .dpro-dashboard-nav{ overflow:auto; } .dpro-dashboard-nav .dpro-tab{ flex:0 0 auto; } }

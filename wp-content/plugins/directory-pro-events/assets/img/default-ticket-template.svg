@@ -1,0 +1,36 @@
+<svg width="1100" height="520" viewBox="0 0 1100 520" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg-gradient" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e3c72" />
+      <stop offset="45%" stop-color="#2a5298" />
+      <stop offset="100%" stop-color="#7f5af0" />
+    </linearGradient>
+    <linearGradient id="highlight" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.35)" />
+      <stop offset="100%" stop-color="rgba(255,255,255,0)" />
+    </linearGradient>
+    <filter id="soft-glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="28" />
+    </filter>
+  </defs>
+  <rect x="0" y="0" width="1100" height="520" rx="42" fill="url(#bg-gradient)" />
+  <rect x="40" y="34" width="1020" height="452" rx="32" fill="rgba(15,25,45,0.22)" />
+  <rect x="54" y="48" width="992" height="424" rx="28" fill="rgba(12,18,32,0.28)" />
+  <g opacity="0.42" filter="url(#soft-glow)">
+    <circle cx="190" cy="420" r="180" fill="#90caf9" />
+    <circle cx="930" cy="120" r="140" fill="#c3aed6" />
+  </g>
+  <rect x="70" y="70" width="960" height="380" rx="26" fill="rgba(255,255,255,0.08)" />
+  <rect x="70" y="70" width="960" height="150" rx="26" fill="url(#highlight)" />
+  <path d="M820 70C770 160 880 300 1020 360V430C880 370 760 290 700 170C660 90 730 40 820 70Z" fill="rgba(255,255,255,0.12)" />
+  <path d="M120 430C200 330 280 300 420 340C520 370 590 360 650 300" stroke="rgba(255,255,255,0.14)" stroke-width="32" stroke-linecap="round" />
+  <circle cx="180" cy="150" r="72" fill="rgba(255,255,255,0.16)" />
+  <circle cx="180" cy="150" r="48" fill="rgba(255,255,255,0.32)" />
+  <text x="120" y="160" fill="rgba(255,255,255,0.88)" font-family="'Helvetica Neue', Arial, sans-serif" font-size="58" font-weight="600">Aurora Pass</text>
+  <text x="120" y="210" fill="rgba(255,255,255,0.72)" font-family="'Helvetica Neue', Arial, sans-serif" font-size="20" letter-spacing="2">PREMIUM EVENT ACCESS</text>
+  <rect x="900" y="96" width="96" height="96" rx="20" fill="rgba(255,255,255,0.16)" />
+  <rect x="890" y="86" width="96" height="96" rx="20" fill="rgba(255,255,255,0.2)" transform="rotate(8 890 86)" />
+  <rect x="720" y="350" width="220" height="68" rx="20" fill="rgba(255,255,255,0.18)" />
+  <rect x="720" y="350" width="220" height="68" rx="20" fill="rgba(255,255,255,0.14)" />
+  <text x="740" y="393" fill="rgba(255,255,255,0.76)" font-family="'Helvetica Neue', Arial, sans-serif" font-size="24" font-weight="600">Scan to enter</text>
+</svg>

@@ -1,0 +1,324 @@
+.chamberlink-admin-dashboard__notices {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.chamberlink-admin-dashboard__summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.chamberlink-admin-dashboard__summary-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+}
+
+.chamberlink-admin-dashboard__summary-card h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7280;
+}
+
+.chamberlink-admin-dashboard__summary-card strong {
+    font-size: 26px;
+    color: #1d2327;
+}
+
+.chamberlink-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-weight: 600;
+    font-size: 14px;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    text-decoration: none;
+    background: #2271b1;
+    color: #ffffff;
+    box-shadow: 0 8px 16px rgba(34, 113, 177, 0.16);
+}
+
+.chamberlink-button:hover,
+.chamberlink-button:focus {
+    text-decoration: none;
+    background: #1a5b8d;
+    border-color: #1a5b8d;
+    color: #ffffff;
+    box-shadow: 0 10px 24px rgba(34, 113, 177, 0.25);
+}
+
+.chamberlink-button:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(34, 113, 177, 0.28);
+}
+
+.chamberlink-button[disabled],
+.chamberlink-button.is-disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.chamberlink-button--primary {
+    background: #2271b1;
+    border-color: #2271b1;
+    color: #ffffff;
+}
+
+.chamberlink-button--primary:hover,
+.chamberlink-button--primary:focus {
+    background: #1a5b8d;
+    border-color: #1a5b8d;
+    color: #ffffff;
+}
+
+.chamberlink-button--outline {
+    background: #ffffff;
+    border-color: #cdd6e4;
+    color: #1d4ed8;
+    box-shadow: none;
+}
+
+.chamberlink-button--outline:hover,
+.chamberlink-button--outline:focus {
+    background: #ebf3ff;
+    border-color: #95b7f2;
+    color: #1e3a8a;
+}
+
+.chamberlink-button--ghost {
+    background: transparent;
+    border-color: transparent;
+    color: #1f2937;
+    box-shadow: none;
+}
+
+.chamberlink-button--ghost:hover,
+.chamberlink-button--ghost:focus {
+    background: rgba(34, 113, 177, 0.12);
+    border-color: rgba(34, 113, 177, 0.2);
+    color: #1a5b8d;
+}
+
+.chamberlink-button--danger {
+    background: #d93025;
+    border-color: #d93025;
+    color: #ffffff;
+    box-shadow: 0 8px 16px rgba(217, 48, 37, 0.16);
+}
+
+.chamberlink-button--danger:hover,
+.chamberlink-button--danger:focus {
+    background: #b3241b;
+    border-color: #b3241b;
+    box-shadow: 0 10px 24px rgba(217, 48, 37, 0.22);
+}
+
+.chamberlink-button--small {
+    padding: 6px 12px;
+    font-size: 13px;
+    box-shadow: none;
+    border-radius: 999px;
+}
+
+.chamberlink-admin-dashboard__table-card {
+    background: #ffffff;
+    border: 1px solid #dfe6f0;
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 28px;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.05);
+}
+
+.chamberlink-admin-dashboard__table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.chamberlink-admin-dashboard__table-header h2 {
+    margin: 0;
+}
+
+.chamberlink-admin-dashboard__search {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.chamberlink-admin-dashboard__search input {
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #c7ced8;
+    min-width: 240px;
+}
+
+.chamberlink-admin-dashboard__table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.chamberlink-admin-dashboard__table th,
+.chamberlink-admin-dashboard__table td {
+    text-align: left;
+    padding: 12px;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: top;
+}
+
+.chamberlink-admin-dashboard__table tbody tr:hover {
+    background: #f8fafc;
+}
+
+.chamberlink-admin-dashboard__table-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.chamberlink-admin-dashboard__pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(34, 113, 177, 0.35);
+    background: rgba(34, 113, 177, 0.1);
+    color: #1d4ed8;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.chamberlink-admin-dashboard__owner-email {
+    display: block;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.chamberlink-admin-dashboard__loading,
+.chamberlink-admin-dashboard__empty {
+    margin: 16px 0;
+    color: #475569;
+}
+
+.chamberlink-admin-dashboard__drawer {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+    margin-bottom: 24px;
+}
+
+.chamberlink-admin-dashboard__drawer h3 {
+    margin-top: 0;
+}
+
+.chamberlink-admin-dashboard__drawer-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 18px;
+}
+
+.chamberlink-admin-dashboard__drawer-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.chamberlink-admin-dashboard__drawer-form input,
+.chamberlink-admin-dashboard__drawer-form select {
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #ccd0d4;
+}
+
+.chamberlink-admin-dashboard__drawer-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.chamberlink-admin-dashboard__analytics-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+}
+
+.chamberlink-admin-dashboard__analytics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.chamberlink-admin-dashboard__analytics-stat {
+    background: #f8fafc;
+    border-radius: 12px;
+    padding: 14px 16px;
+    border: 1px solid #dbe4f1;
+}
+
+.chamberlink-admin-dashboard__analytics-stat strong {
+    display: block;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    margin-bottom: 6px;
+}
+
+.chamberlink-admin-dashboard__analytics-stat span {
+    font-size: 22px;
+    color: #1f2937;
+}
+
+.chamberlink-admin-dashboard__analytics-chart {
+    grid-column: 1 / -1;
+    height: 260px;
+}
+
+.chamberlink-admin-dashboard__analytics-list ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+}
+
+.chamberlink-admin-dashboard__analytics-list li {
+    padding: 8px 10px;
+    background: #f1f5f9;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.chamberlink-admin-dashboard__table .chamberlink-button--danger {
+    color: #ffffff;
+}
+
+.chamberlink-admin-dashboard__table .chamberlink-button--small {
+    font-size: 12px;
+    padding: 4px 10px;
+}

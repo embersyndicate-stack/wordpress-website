@@ -1,0 +1,279 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Plugin Name: Directory Pro Events Add-On
+ * Description: Event management and ticketing extension for Directory Pro.
+ * Version: 4.1.0
+ * Author: Your Name or Company
+ * Text Domain: dpro-events
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+if (!defined('DPRO_EVENTS_VERSION')) {
+    define('DPRO_EVENTS_VERSION', '1.0.0');
+}
+define( 'DPRO_EVENTS_DIR', plugin_dir_path( __FILE__ ) );
+define( 'DPRO_EVENTS_URL', plugin_dir_url( __FILE__ ) );
+
+/**
+ * Core classes
+ * (Keep these as your plugin organizes them. Adjust filenames if your structure differs.)
+ */
+require_once DPRO_EVENTS_DIR . 'src/class-cpt.php';
+require_once DPRO_EVENTS_DIR . 'src/class-rest.php';
+require_once DPRO_EVENTS_DIR . 'src/class-shortcodes.php';
+require_once DPRO_EVENTS_DIR . 'src/class-dashboard.php';
+require_once DPRO_EVENTS_DIR . 'src/class-admin.php';
+require_once DPRO_EVENTS_DIR . 'src/class-templates.php';
+require_once DPRO_EVENTS_DIR . 'src/class-integration.php';
+require_once DPRO_EVENTS_DIR . 'src/class-recurrence.php';
+require_once DPRO_EVENTS_DIR . 'src/class-analytics.php';
+require_once DPRO_EVENTS_DIR . 'src/class-webhooks.php';
+require_once DPRO_EVENTS_DIR . 'src/class-api.php';
+require_once DPRO_EVENTS_DIR . 'src/class-tickets.php';
+require_once DPRO_EVENTS_DIR . 'src/class-notifications.php';
+
+/**
+ * Initialize plugin singletons / classes on plugins_loaded.
+ */
+function dpro_events_init() {
+    if ( class_exists( 'DPRO\\CPT' ) ) {
+        DPRO\CPT::instance();
+    }
+    if ( class_exists( 'DPRO\\REST' ) ) {
+        DPRO\REST::instance();
+    }
+    if ( class_exists( 'DPRO\\Shortcodes' ) ) {
+        DPRO\Shortcodes::instance();
+    }
+    if ( class_exists( 'DPRO\\Dashboard' ) ) {
+        DPRO\Dashboard::instance();
+    }
+    if ( class_exists( 'DPRO\\Admin' ) ) {
+        DPRO\Admin::instance();
+    }
+    if ( class_exists( 'DPRO\\Templates' ) ) {
+        DPRO\Templates::instance();
+    }
+    if ( class_exists( 'DPRO\\Integration' ) ) {
+        DPRO\Integration::instance();
+    }
+    // Ensure recurrence loaded and instantiated if class exists
+    if ( class_exists( 'DPRO\\Recurrence' ) ) {
+        if ( method_exists( 'DPRO\\Recurrence', 'instance' ) ) {
+            DPRO\Recurrence::instance();
+        }
+    }
+    if ( class_exists( 'DPRO\\Analytics' ) ) {
+        DPRO\Analytics::instance();
+    }
+    if ( class_exists( 'DPRO\\Webhooks' ) ) {
+        DPRO\Webhooks::instance();
+    }
+    if ( class_exists( 'DPRO\\ExternalAPI' ) ) {
+        DPRO\ExternalAPI::instance();
+    }
+    if ( class_exists( 'DPRO\\Tickets' ) ) {
+        DPRO\Tickets::instance();
+    }
+    if ( class_exists( 'DPRO\\Notifications' ) ) {
+        DPRO\Notifications::instance();
+    }
+}
+add_action( 'plugins_loaded', 'dpro_events_init' );
+
+/**
+ * Safe redirect helper (keeps your original helper)
+ */
+if ( ! function_exists( 'dpro_safe_redirect' ) ) {
+    function dpro_safe_redirect( $location ) {
+        if ( ! headers_sent() ) {
+            wp_redirect( $location );
+            exit;
+        }
+        return false;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+ * Frontend assets, calendar, and AJAX ticket purchase handlers
+ * ---------------------------------------------------------------------------*/
+
+/**
+ * Register ticket order CPT (for storing simple orders created by the demo AJAX flow)
+ */
+add_action( 'init', 'dpro_register_ticket_order_cpt' );
+function dpro_register_ticket_order_cpt() {
+    $labels = array(
+        'name'               => __( 'Ticket Orders', 'dpro-events' ),
+        'singular_name'      => __( 'Ticket Order', 'dpro-events' ),
+        'add_new_item'       => __( 'Add Ticket Order', 'dpro-events' ),
+        'edit_item'          => __( 'Edit Ticket Order', 'dpro-events' ),
+        'new_item'           => __( 'New Ticket Order', 'dpro-events' ),
+        'view_item'          => __( 'View Ticket Order', 'dpro-events' ),
+    );
+
+    $args = array(
+        'labels'             => $labels,
+        'public'             => false,
+        'show_ui'            => true,
+        'show_in_menu'       => true,
+        'capability_type'    => 'post',
+        'supports'           => array( 'title' ),
+        'has_archive'        => false,
+    );
+
+    register_post_type( 'dpro_ticket_order', $args );
+}
+
+/**
+ * Enqueue frontend assets including FullCalendar CSS/JS and the plugin front script.
+ * Adjust asset paths if your plugin stores them elsewhere.
+ */
+add_action( 'wp_enqueue_scripts', 'dpro_enqueue_front_assets' );
+function dpro_enqueue_front_assets() {
+    // 1) Plugin frontend CSS (contains the single-event CSS snippets we provided)
+    $css_path = DPRO_EVENTS_URL . 'assets/css/front.css';
+    if ( file_exists( DPRO_EVENTS_DIR . 'assets/css/front.css' ) ) {
+        wp_enqueue_style( 'dpro-events-front', $css_path, array(), '4.1.0' );
+    }
+
+    // 2) FullCalendar CSS/JS (bundled)
+    $fc_css_path = DPRO_EVENTS_URL . 'assets/fullcalendar/main.min.css';
+    $fc_js_path  = DPRO_EVENTS_URL . 'assets/fullcalendar/main.min.js';
+    if ( file_exists( DPRO_EVENTS_DIR . 'assets/fullcalendar/main.min.css' ) ) {
+        wp_enqueue_style( 'dpro-fullcalendar-css', $fc_css_path, array(), '6.1.0' );
+    }
+    if ( file_exists( DPRO_EVENTS_DIR . 'assets/fullcalendar/main.min.js' ) ) {
+        wp_enqueue_script( 'dpro-fullcalendar-js', $fc_js_path, array(), '6.1.0', true );
+    }
+
+    // 3) Plugin frontend JS — should contain ticket purchase handler from earlier
+    $js_path = DPRO_EVENTS_URL . 'assets/js/front.js';
+    if ( file_exists( DPRO_EVENTS_DIR . 'assets/js/front.js' ) ) {
+        // Ensure jQuery is a dependency if your code requires it (it does in our example)
+        wp_enqueue_script( 'dpro-events-front', $js_path, array( 'jquery', 'dpro-fullcalendar-js' ), '4.1.0', true );
+
+        // Localize ajax url and nonce for the front script
+        wp_localize_script( 'dpro-events-front', 'DPRO_EVENTS_AJAX', array(
+            'ajax_url' => admin_url( 'admin-ajax.php' ),
+            'nonce'    => wp_create_nonce( 'dpro_events_nonce' ),
+        ) );
+    }
+}
+
+/* ---------------------------------------------------------------------------
+ * AJAX endpoint: minimal ticket purchase/reservation (demo flow)
+ *
+ * NOTE: This is a demo—no payment integration. For production, integrate with
+ * WooCommerce, Stripe, or another payment gateway.
+ * ---------------------------------------------------------------------------*/
+
+add_action( 'wp_ajax_dpro_ajax_purchase_ticket', 'dpro_ajax_purchase_ticket' );
+add_action( 'wp_ajax_nopriv_dpro_ajax_purchase_ticket', 'dpro_ajax_purchase_ticket' );
+
+function dpro_ajax_purchase_ticket() {
+    // Verify nonce
+    $nonce_field = isset( $_POST['security'] ) ? wp_unslash( $_POST['security'] ) : '';
+    if ( ! wp_verify_nonce( $nonce_field, 'dpro_events_nonce' ) ) {
+        wp_send_json_error( array( 'message' => __( 'Security check failed', 'dpro-events' ) ) );
+    }
+
+    $event_id    = isset( $_POST['event_id'] ) ? intval( $_POST['event_id'] ) : 0;
+    $quantity    = isset( $_POST['quantity'] ) ? intval( $_POST['quantity'] ) : 1;
+    $buyer_name  = isset( $_POST['buyer_name'] ) ? sanitize_text_field( wp_unslash( $_POST['buyer_name'] ) ) : '';
+    $buyer_email = isset( $_POST['buyer_email'] ) ? sanitize_email( wp_unslash( $_POST['buyer_email'] ) ) : '';
+
+    if ( ! $event_id || ! $buyer_name || ! is_email( $buyer_email ) ) {
+        wp_send_json_error( array( 'message' => __( 'Missing or invalid information', 'dpro-events' ) ) );
+    }
+
+    // Create a simple order post to store the reservation
+    $order_post = array(
+        'post_type'    => 'dpro_ticket_order',
+        'post_title'   => sprintf( __( 'Ticket order: %s - %s', 'dpro-events' ), get_the_title( $event_id ), $buyer_name ),
+        'post_status'  => 'publish',
+        'post_content' => '',
+    );
+
+    $order_id = wp_insert_post( $order_post );
+
+    if ( is_wp_error( $order_id ) || ! $order_id ) {
+        wp_send_json_error( array( 'message' => __( 'Failed to create order', 'dpro-events' ) ) );
+    }
+
+    // Save order meta
+    update_post_meta( $order_id, 'event_id', $event_id );
+    update_post_meta( $order_id, 'quantity', $quantity );
+    update_post_meta( $order_id, 'buyer_name', $buyer_name );
+    update_post_meta( $order_id, 'buyer_email', $buyer_email );
+    update_post_meta( $order_id, 'order_created', current_time( 'mysql' ) );
+
+    // Generate a simple ticket code (human-friendly)
+    $ticket_code = strtoupper( wp_generate_password( 8, false, false ) );
+    update_post_meta( $order_id, 'ticket_code', $ticket_code );
+
+    // Send confirmation email (plain-text). You can replace this with HTML email or PDF ticket.
+    $subject = sprintf( __( 'Your tickets for %s', 'dpro-events' ), get_the_title( $event_id ) );
+    $message  = sprintf( __( 'Hi %s,', 'dpro-events' ), $buyer_name ) . "\n\n";
+    $message .= sprintf( __( 'Thanks — we have reserved %d ticket(s) for %s.', 'dpro-events' ), $quantity, get_the_title( $event_id ) ) . "\n\n";
+    $message .= sprintf( __( 'Ticket code: %s', 'dpro-events' ), $ticket_code ) . "\n\n";
+    $message .= __( 'Show this email at the door. Thank you!', 'dpro-events' ) . "\n\n";
+
+    // Attempt to send mail
+    $mail_sent = wp_mail( $buyer_email, $subject, $message );
+
+    // Return success even if mail fails; log failure in debug log if needed.
+    if ( ! $mail_sent ) {
+        // Optional: error_log( 'DPro Events: confirmation email failed for order ' . $order_id );
+    }
+
+    wp_send_json_success( array(
+        'message'  => __( 'Your tickets have been reserved — a confirmation email has been sent (check spam).', 'dpro-events' ),
+        'order_id' => $order_id,
+        'ticket_code' => $ticket_code,
+    ) );
+}
+
+/* ---------------------------------------------------------------------------
+ * Admin convenience: ensure plugin assets are available (optional)
+ * ---------------------------------------------------------------------------*/
+
+/**
+ * Optional helper to check asset existence in admin for debugging.
+ * You can remove this in production.
+ */
+add_action( 'admin_notices', 'dpro_check_assets_warning' );
+function dpro_check_assets_warning() {
+    // Only show to administrators
+    if ( ! current_user_can( 'manage_options' ) ) {
+        return;
+    }
+
+    // Quick checks - only display notices when plugin in debug mode to avoid noise.
+    if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+        $missing = array();
+        if ( ! file_exists( DPRO_EVENTS_DIR . 'assets/css/front.css' ) ) {
+            $missing[] = 'assets/css/front.css';
+        }
+        if ( ! file_exists( DPRO_EVENTS_DIR . 'assets/js/front.js' ) ) {
+            $missing[] = 'assets/js/front.js';
+        }
+        if ( ! file_exists( DPRO_EVENTS_DIR . 'assets/fullcalendar/main.min.css' ) ) {
+            $missing[] = 'assets/fullcalendar/main.min.css';
+        }
+        if ( ! file_exists( DPRO_EVENTS_DIR . 'assets/fullcalendar/main.min.js' ) ) {
+            $missing[] = 'assets/fullcalendar/main.min.js';
+        }
+
+        if ( ! empty( $missing ) ) {
+            $msg = sprintf( __( 'Directory Pro Events: Missing asset(s): %s. Please ensure these files exist in the plugin assets folder.', 'dpro-events' ), implode( ', ', $missing ) );
+            echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html( $msg ) . '</p></div>';
+        }
+    }
+}
+

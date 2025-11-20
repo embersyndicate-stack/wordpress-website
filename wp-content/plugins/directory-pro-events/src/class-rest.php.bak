@@ -1,0 +1,157 @@
+<?php
+declare(strict_types=1);
+namespace DPRO;
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/**
+ * REST API endpoints for DPRO Events
+ */
+
+class REST {
+    private static $instance = null;
+
+    public static function instance() : REST {
+        if ( self::$instance === null ) {
+            self::$instance = new self();
+        }
+        return self::$instance;
+    }
+
+    private function __construct() {
+        add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+    }
+
+    public function register_routes() : void {
+        register_rest_route( 'dpro-events/v1', '/events/(?P<id>\d+)/register', array(
+            'permission_callback' => function( $request ) { return is_user_logged_in(); },
+
+            'methods' => 'POST',
+            'callback' => array( $this, 'register_attendee' ),
+            'permission_callback' => '__return_true',
+            'args' => array(
+                'email' => array( 'required' => true ),
+            ),
+        ) );
+
+        // Check-in endpoint
+        register_rest_route( 'dpro-events/v1', '/events/(?P<id>\d+)/checkin', array(
+            'permission_callback' => function( $request ) { return current_user_can( 'edit_posts' ); },
+
+            'methods' => 'POST',
+            'callback' => array( $this, 'checkin_attendee' ),
+            'permission_callback' => array( $this, 'checkin_permission' ),
+        ) );
+
+        // User iCal feed
+        register_rest_route( 'dpro-events/v1', '/ical/user/(?P<id>\d+)', array(
+            'methods' => 'GET',
+            'callback' => array( $this, 'export_user_ical' ),
+            'permission_callback' => '__return_true',
+        ) );
+    }
+
+    /**
+     * Register an attendee to an event (public endpoint)
+     */
+    public function register_attendee( \WP_REST_Request $request ) {
+        $id = intval( $request['id'] );
+        $params = $request->get_json_params();
+        $email = isset( $params['email'] ) ? sanitize_email( wp_unslash( $params['email'] ) ) : '';
+        if ( empty( $email ) ) {
+            return new \WP_Error( 'invalid_email', __( 'Invalid email', 'dpro-events' ), array( 'status' => 400 ) );
+        }
+        $att = get_post_meta( $id, '_attendee_emails', true );
+        if ( ! is_array( $att ) ) $att = array();
+        if ( ! in_array( $email, $att, true ) ) {
+            $att[] = $email;
+            update_post_meta( $id, '_attendee_emails', $att );
+            $count = intval( get_post_meta( $id, '_attendees', true ) );
+            update_post_meta( $id, '_attendees', $count + 1 );
+        }
+        // generate token if not exists
+        $tokens = get_post_meta( $id, '_attendee_tokens', true );
+        if ( ! is_array( $tokens ) ) $tokens = array();
+        if ( ! isset( $tokens[ $email ] ) ) {
+            $tokens[ $email ] = wp_generate_password( 12, false );
+            update_post_meta( $id, '_attendee_tokens', $tokens );
+        }
+        do_action( 'dpro_event_registered', array( 'event_id' => $id, 'email' => $email ) );
+        return rest_ensure_response( array( 'ok' => true, 'email' => $email, 'token' => $tokens[ $email ] ) );
+    }
+
+    /**
+     * Permission check for checkin endpoint
+     */
+    public function checkin_permission( \WP_REST_Request $request ) : bool {
+        // Allow admins or matching checkin key header
+        if ( current_user_can( 'manage_options' ) ) {
+            return true;
+        }
+        $key = $request->get_header( 'dpro_checkin_key' );
+        $stored = get_option( 'dpro_checkin_key', '' );
+        if ( $key && $stored && hash_equals( (string) $stored, (string) $key ) ) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Checkin attendee by token
+     */
+    public function checkin_attendee( \WP_REST_Request $request ) {
+        $id = intval( $request['id'] );
+        $params = $request->get_json_params();
+        $token = isset( $params['token'] ) ? sanitize_text_field( wp_unslash( $params['token'] ) ) : '';
+        if ( empty( $token ) ) {
+            return new \WP_Error( 'no_token', __( 'Token required', 'dpro-events' ), array( 'status' => 400 ) );
+        }
+        $tokens = get_post_meta( $id, '_attendee_tokens', true );
+        if ( ! is_array( $tokens ) ) {
+            return new \WP_Error( 'not_found', __( 'No attendees', 'dpro-events' ), array( 'status' => 404 ) );
+        }
+        $email = null;
+        foreach ( $tokens as $em => $t ) {
+            if ( hash_equals( (string) $t, (string) $token ) ) {
+                $email = $em;
+                break;
+            }
+        }
+        if ( ! $email ) {
+            return new \WP_Error( 'invalid_token', __( 'Invalid token', 'dpro-events' ), array( 'status' => 404 ) );
+        }
+        $checked = get_post_meta( $id, '_checked_in', true );
+        if ( ! is_array( $checked ) ) $checked = array();
+        $checked[ $email ] = array( 'time' => current_time( 'mysql' ), 'token' => $token );
+        update_post_meta( $id, '_checked_in', $checked );
+        do_action( 'dpro_event_checkin', array( 'event_id' => $id, 'email' => $email, 'token' => $token ) );
+        return rest_ensure_response( array( 'ok' => true, 'email' => $email ) );
+    }
+
+    /**
+     * Export iCal feed for a user (all their events)
+     */
+    public function export_user_ical( \WP_REST_Request $request ) {
+        $uid = intval( $request['id'] );
+        if ( ! $uid ) {
+            return new \WP_Error( 'invalid_user', __( 'Invalid user', 'dpro-events' ), array( 'status' => 400 ) );
+        }
+        $posts = get_posts( array( 'post_type' => 'dpro_event', 'author' => $uid, 'posts_per_page' => -1, 'meta_query' => array( array( 'key' => '_event_status', 'value' => 'approved' ) ) ) );
+        $ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//DirectoryProEvents//EN\r\n";
+        foreach ( $posts as $p ) {
+            $start = get_post_meta( $p->ID, '_start_datetime', true );
+            $end = get_post_meta( $p->ID, '_end_datetime', true );
+            $dtstart = gmdate( 'Ymd\THis\Z', strtotime( $start ) );
+            $dtend = $end ? gmdate( 'Ymd\THis\Z', strtotime( $end ) ) : $dtstart;
+            $summary = str_replace( array( "\r", "\n" ), array( ' ', ' ' ), $p->post_title );
+            $ics .= "BEGIN:VEVENT\r\nUID:event-{$p->ID}@{$_SERVER['HTTP_HOST']}\r\nDTSTAMP:" . gmdate( 'Ymd\THis\Z' ) . "\r\nDTSTART:{$dtstart}\r\nDTEND:{$dtend}\r\nSUMMARY:" . addcslashes( $summary, ",;" ) . "\r\nEND:VEVENT\r\n";
+        }
+        $ics .= "END:VCALENDAR";
+        return new \WP_REST_Response( $ics, 200, array( 'Content-Type' => 'text/calendar; charset=utf-8' ) );
+    }
+} // end class REST
+
+// Initialize REST
+REST::instance();

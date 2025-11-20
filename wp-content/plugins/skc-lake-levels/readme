@@ -1,0 +1,21 @@
+=== SKC Lake Levels ===
+Contributors: chamberdev
+Requires at least: 5.5
+Tested up to: 6.5
+Stable tag: 1.0.0
+
+Fetches Table Rock Lake level data every 30 minutes.
+
+== Description ==
+- Scrapes https://www.swl-wc.usace.army.mil/pages/data/tabular/htm/tabrock.htm
+- Stores the most recent line item (elevation, tailwater, release)
+- Outputs via shortcode [skc_lake_levels]
+- Schedules fetch every 30 minutes using WP-Cron
+
+== Installation ==
+1. Upload folder `skc-lake-levels` to `/wp-content/plugins/`.
+2. Activate via Plugins menu.
+3. Place shortcode `[skc_lake_levels]` in your pages.
+
+== Cron ==
+For reliability, set Plesk task every 15 minutes:
